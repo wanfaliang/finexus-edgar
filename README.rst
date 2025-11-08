@@ -3,29 +3,53 @@ sec-edgar
 
 |Tests Status| |Docs Status|
 
+.. note::
+   This is a fork of the original `sec-edgar <https://github.com/sec-edgar/sec-edgar>`_
+   project by Rahul Ranjan and Jack Moody, licensed under Apache License 2.0.
+
+Custom Additions
+----------------
+
+This fork includes the following enhancements:
+
+* **Configuration Management**: `.env` file support for easy configuration
+* **Config Module**: `config.py` for centralized settings management
+* **Example Scripts**: Pre-built examples demonstrating common use cases
+* **Setup Guide**: Detailed `SETUP.md` with installation and usage instructions
+
+For setup instructions, see `SETUP.md <SETUP.md>`_.
+
+About
+-----
+
 Getting filings of various companies at once is really a pain, but
-SEC-Edgar does that for you. You can download all of a company’s
+SEC-Edgar does that for you. You can download all of a company's
 periodic reports, filings and forms from the EDGAR database with a
 single command.
 
 Installation
 ------------
 
-You can install the package using pip:
+**For this fork:**
+
+.. code:: bash
+
+   # Clone this repository
+   $ git clone https://github.com/YOUR_USERNAME/sec-edgar.git
+   $ cd sec-edgar
+
+   # Install in development mode
+   $ pip install -e .
+
+   # Configure your settings
+   $ cp .env.example .env
+   # Edit .env with your name and email
+
+**For the original package:**
 
 .. code:: bash
 
    $ pip install secedgar
-
-OR
-
-You can clone the project:
-
-.. code:: bash
-
-   $ git clone https://github.com/sec-edgar/sec-edgar.git
-   $ cd sec-edgar
-   $ python setup.py install
 
 Running
 -------
@@ -42,6 +66,28 @@ Then add the following code at the start of your notebook:
 
    import nest_asyncio
    nest_asyncio.apply()
+
+Using Configuration (This Fork)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+With the config module, you can manage settings easily:
+
+.. code:: python
+
+    from secedgar import filings, FilingType
+    from config import get_user_agent, get_download_dir
+
+    # Settings loaded from .env file
+    my_filings = filings(cik_lookup="aapl",
+                         filing_type=FilingType.FILING_10Q,
+                         user_agent=get_user_agent())
+    my_filings.save(str(get_download_dir()))
+
+Or run the example script:
+
+.. code:: bash
+
+    python example_download.py
 
 Company Filings
 ~~~~~~~~~~~~~~~
@@ -98,6 +144,29 @@ to be supported, please create an issue on GitHub.
 Documentation
 --------------
 To learn more about the APIs and latest changes in the project, read the `official documentation <https://sec-edgar.github.io/sec-edgar>`_.
+
+License and Credits
+-------------------
+
+This project is licensed under the **Apache License 2.0** - see the `LICENSE <LICENSE>`_ file for details.
+
+**Original Project:**
+
+* Original repository: `sec-edgar/sec-edgar <https://github.com/sec-edgar/sec-edgar>`_
+* Author: Rahul Ranjan
+* Maintainer: Jack Moody
+
+**This Fork:**
+
+* Custom configuration and example scripts
+* Enhanced setup documentation
+
+Contributing
+------------
+
+To contribute to the original project, visit the `upstream repository <https://github.com/sec-edgar/sec-edgar>`_.
+
+For issues specific to this fork, please open an issue in this repository.
 
 
 .. |Tests Status| image:: https://github.com/sec-edgar/sec-edgar/actions/workflows/test.yml/badge.svg

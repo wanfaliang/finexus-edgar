@@ -37,6 +37,10 @@ cov.xml
 
 # Data
 SEC-Edgar-Data/
+sec_filings/
+
+# Environment variables (but keep .env.example)
+.env
 
 # Sphinx
 docs/build
@@ -48,4 +52,3 @@ docs/build
 *~
 *.swp
 *.swo
-*.env
