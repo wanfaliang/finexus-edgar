@@ -260,10 +260,38 @@ class CompanyFilings(AbstractFiling):
             list of str: List of URLs that match ``filing_type``.
         """
         filings = data.find_all("filing")
+
         if self.filing_type is None:
-            return [f.filinghref.string for f in filings]
+            # Return all filings with valid hrefs
+            results = []
+            for f in filings:
+                # Note: XML tag is "filingHREF" (capital HREF)
+                href_tag = f.find('filingHREF')
+                if href_tag and href_tag.string:
+                    results.append(href_tag.string)
+            return results
         else:
-            return [f.filinghref.string for f in filings if f.type.string == self.filing_type.value]
+            # Filter by filing type
+            results = []
+            for f in filings:
+                # Get filingHREF tag (note: case-sensitive XML!)
+                href_tag = f.find('filingHREF')
+                if not href_tag or not href_tag.string:
+                    continue
+
+                # Get type tag
+                type_tag = f.find('type')
+                if not type_tag:
+                    continue
+
+                # Get the type string
+                type_string = type_tag.string if type_tag.string else type_tag.get_text()
+
+                # Match against filing type value
+                if type_string and type_string.strip() == self.filing_type.value:
+                    results.append(href_tag.string)
+
+            return results
 
     # TODO: Change this to return accession numbers that are turned into URLs later
     def _get_urls_for_cik(self, cik, **kwargs):

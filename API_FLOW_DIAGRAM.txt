@@ -1,0 +1,179 @@
+SEC EDGAR API Request Flow
+===========================
+
+USER COMMAND:
+python download_filings.py --tickers aapl --type 10-K --count 2
+
+
+STEP 1: TICKER → CIK LOOKUP
+────────────────────────────
+┌─────────────────┐
+│   Your Computer │
+└────────┬────────┘
+         │ GET https://www.sec.gov/files/company_tickers.json
+         │ Headers: User-Agent: Faliang Wan (wanfaliang88@gmail.com)
+         ▼
+┌─────────────────┐
+│   SEC Server    │
+└────────┬────────┘
+         │ Returns: {"0": {"cik_str": 320193, "ticker": "AAPL", ...}, ...}
+         ▼
+┌─────────────────┐
+│  CACHED LOCALLY │  (functools.lru_cache - only fetched once)
+│  AAPL → 320193  │
+└─────────────────┘
+
+
+STEP 2: GET FILING LIST
+────────────────────────
+┌─────────────────┐
+│   Your Computer │
+└────────┬────────┘
+         │ GET http://www.sec.gov/cgi-bin/browse-edgar
+         │ Params:
+         │   ?action=getcompany
+         │   &CIK=0000320193
+         │   &type=10-K
+         │   &output=xml
+         │   &start=0
+         │   &count=10
+         ▼
+┌─────────────────┐
+│   SEC Server    │
+└────────┬────────┘
+         │ Returns XML with filing URLs:
+         │ <filing>
+         │   <type>10-K</type>
+         │   <filingHREF>https://www.sec.gov/Archives/.../0000320193-24-000123-index.htm</filingHREF>
+         │ </filing>
+         │ <filing>
+         │   <filingHREF>https://www.sec.gov/Archives/.../0000320193-23-000106-index.htm</filingHREF>
+         │ </filing>
+         ▼
+┌─────────────────┐
+│ Parse XML       │
+│ Extract URLs    │
+│ Transform:      │
+│ -index.htm      │
+│    ↓            │
+│  .txt           │
+└────────┬────────┘
+         │ Result: 2 .txt URLs
+         │ - https://www.sec.gov/Archives/.../0000320193-24-000123.txt
+         │ - https://www.sec.gov/Archives/.../0000320193-23-000106.txt
+         ▼
+
+
+STEP 3: DOWNLOAD FILINGS (ASYNC/CONCURRENT)
+────────────────────────────────────────────
+┌─────────────────┐
+│ Async Downloader│
+│ (aiohttp)       │
+└────┬───────┬────┘
+     │       │
+     │       │  Both requests sent simultaneously
+     │       │  (up to 10 concurrent downloads)
+     │       │
+     ▼       ▼
+  ┌────┐  ┌────┐
+  │SEC │  │SEC │
+  └─┬──┘  └─┬──┘
+    │       │
+    │ 9.4MB │ 9.2MB
+    │       │
+    ▼       ▼
+┌──────────────────┐
+│  sec_filings/    │
+│    aapl/10-K/    │
+│      ├─ 0000...  │
+│      │   -24-... │
+│      │   .txt    │
+│      └─ 0000...  │
+│          -23-... │
+│          .txt    │
+└──────────────────┘
+
+
+STEP 4: CONVERT TO READABLE (LOCAL PROCESSING)
+───────────────────────────────────────────────
+┌──────────────────┐
+│ Filing Parser    │
+│ (BeautifulSoup)  │
+└────────┬─────────┘
+         │
+         │ For each .txt file:
+         │   1. Parse SGML/HTML structure
+         │   2. Remove XBRL tags
+         │   3. Extract readable text
+         │   4. Clean whitespace
+         ▼
+┌──────────────────┐
+│  sec_filings/    │
+│    aapl/10-K/    │
+│      ├─ ...txt   │
+│      ├─ ...txt_  │  ← Readable versions
+│      │   readable│     (200KB each)
+│      │   .txt    │
+│      ├─ ...txt   │
+│      └─ ...txt_  │
+│          readable│
+│          .txt    │
+└──────────────────┘
+
+
+RATE LIMITING
+─────────────
+Time:    0s      1s      2s      3s      4s      5s
+         │       │       │       │       │       │
+Batch 1: [10 requests]
+         └─ sleep ──┘
+                    │
+Batch 2:            [10 requests]
+                    └─ sleep ──┘
+                                │
+Batch 3:                        [10 requests]
+                                └─ sleep ──┘
+                                            │
+Result: Max 10 requests/second (SEC limit)
+
+
+COMPLETE TIMELINE
+─────────────────
+Action                              Time    Requests    Data
+──────────────────────────────────────────────────────────────
+1. CIK Lookup (cached)              0.1s    1           50KB
+2. Get filing list                  0.3s    1           10KB
+3. Download 2 filings (concurrent)  2.0s    2           18.6MB
+4. Parse to readable (local)        1.5s    0           -
+──────────────────────────────────────────────────────────────
+TOTAL                               ~4s     4           18.7MB
+
+
+KEY ENDPOINTS SUMMARY
+─────────────────────
+1. CIK Lookup:
+   https://www.sec.gov/files/company_tickers.json
+
+2. Filing List:
+   http://www.sec.gov/cgi-bin/browse-edgar
+   ?action=getcompany&CIK={cik}&type={type}&output=xml
+
+3. Filing Download:
+   https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/{accession}.txt
+
+
+NETWORK TRAFFIC EXAMPLE (2 filings)
+────────────────────────────────────
+Request 1: GET company_tickers.json         → 50 KB
+Request 2: GET browse-edgar?...             → 10 KB
+Request 3: GET .../...-24-000123.txt        → 9.4 MB
+Request 4: GET .../...-23-000106.txt        → 9.2 MB
+                                    TOTAL: ~18.7 MB
+
+
+ERROR HANDLING
+──────────────
+Connection Error → Retry up to 3 times with exponential backoff
+429 (Rate Limit) → Wait 10 minutes (IP temporarily banned)
+404 (Not Found)  → Skip filing, continue with next
+500 (Server Err) → Retry with backoff

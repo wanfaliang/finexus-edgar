@@ -215,8 +215,12 @@ class NetworkClient:
         Returns:
             BeautifulSoup object from response text.
         """
-        return BeautifulSoup(self.get_response(path, params, **kwargs).text,
-                             features='lxml')
+        response_text = self.get_response(path, params, **kwargs).text
+        # SEC returns XML for filing lists, use xml parser to avoid warnings
+        if response_text.strip().startswith('<?xml'):
+            return BeautifulSoup(response_text, features='xml')
+        else:
+            return BeautifulSoup(response_text, features='lxml')
 
     @staticmethod
     async def fetch(link, session):

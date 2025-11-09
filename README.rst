@@ -70,7 +70,20 @@ Then add the following code at the start of your notebook:
 Using Configuration (This Fork)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-With the config module, you can manage settings easily:
+**Command-Line Tool (Recommended):**
+
+.. code:: bash
+
+    # Download Apple 10-K filings
+    python download_filings.py --tickers aapl --type 10-K --count 5
+
+    # Multiple companies
+    python download_filings.py --tickers aapl msft googl --type 10-Q --count 2
+
+    # See all options
+    python download_filings.py --help
+
+**Python Code:**
 
 .. code:: python
 
@@ -83,11 +96,12 @@ With the config module, you can manage settings easily:
                          user_agent=get_user_agent())
     my_filings.save(str(get_download_dir()))
 
-Or run the example script:
+**Examples:**
 
 .. code:: bash
 
-    python example_download.py
+    python download_and_parse.py  # Run built-in examples
+    python explore_filings.py     # Interactive file browser
 
 Company Filings
 ~~~~~~~~~~~~~~~
